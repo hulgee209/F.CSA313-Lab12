@@ -100,3 +100,49 @@ mvn clean test 2>&1 | tee results/mvn-test-B.txt
 зөвхөн өөрийн assert хийсэн талбаруудыг (state, буцаах утга, gumballs, dispensed) шалгадаг бөгөөд `hasCoin` гэх мэт
 бусад талбар болон шилжилтүүдийг ДАРААЛУУЛАН хийхэд (жишээ нь T8-ын дараа T13) инвариантууд хадгалагдах эсэхийг
 баталж чадахгүй. Шилжилтийн хамралт 100% нь "алдаагүй" гэсэн үг биш — тест зөвхөн бидний сонгосон богино замуудыг л үздэг.
+
+---
+
+## Хэсэг C — Мини bounded model checker
+
+Файл: `src/test/java/mn/edu/must/sqat/ExplorerTest.java` — JUnit тест (`mvn test`-ээр ажиллана).
+
+- Event: `insertCoin`, `ejectCoin`, `turnCrank`, `refill(2)`; эхний бохь `{0, 1, 3}`; гүн 0..5.
+- **Iterative deepening:** гадна давталт нь гүн (0, 1, 2, …), дотор нь тухайн урттай БҮХ 4^гүн дарааллыг (4-тийн
+  тооллын системийн код) гүйцэтгэнэ — тиймээс ЭХНИЙ олдсон зөрчил нь ХАМГИЙН БОГИНО сөрөг жишээ.
+- Дараалал бүрийн төгсгөлд I1–I3-ийг шалгаж, зөрчил олдсон ч хайлтыг ЗОГСООХГҮЙ — нийт ба зөрчилтэй дарааллыг тоолно.
+- Төгсгөлд `assertEquals(4095, total)` ба `assertEquals(0, violations)` — зөрчил байвал тест УНАНА.
+
+```bash
+mvn test -Dtest=ExplorerTest 2>&1 | tee results/checker-bug.txt
+```
+
+[results/checker-bug.txt](results/checker-bug.txt):
+
+```
+depth 0:    3 sequences checked,    0 violating
+depth 1:   12 sequences checked,    0 violating
+depth 2:   48 sequences checked,    1 violating
+depth 3:  192 sequences checked,    7 violating
+depth 4:  768 sequences checked,   35 violating
+depth 5: 3072 sequences checked,  153 violating
+=== Bounded model checker (depth 0..5, initial gumballs {0,1,3}, events [insertCoin, ejectCoin, turnCrank, refill(2)]) ===
+TOTAL sequences checked: 4095 (non-empty: 4092)
+VIOLATING sequences: 196
+SHORTEST counterexample: initialGumballs=1, sequence=[insertCoin, turnCrank] (length 2)
+    violated: [I3 hasCoin == true <=> state == READY]
+    final: state=SOLD_OUT, hasCoin=true, gumballs=0, dispensed=1
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+```
+
+- Нийт **4095** дараалал (1365 × 3 эхлэл; хоосныг тооцохгүй бол 4092) шалгагдсан, үүнээс **196** нь зөрчилтэй.
+- **Хамгийн богино сөрөг жишээ (урт 2):** `new GumballMachine(1)` → `insertCoin` → `turnCrank`.
+  Үр дүн: `state=SOLD_OUT, hasCoin=true, gumballs=0` — **I3** (`hasCoin <=> state == READY`) зөрчигдсөн:
+  машин дууссан мөртлөө зоос "дотроо" үлдсэн гэж үзэж байна.
+
+**Хэсэг B яагаад алдсан бэ?** Яг энэ дарааллыг Хэсэг B-ийн `t8_ready_turnCrank_lastOne_goesSoldOut` тест ГҮЙЦЭТГЭДЭГ
+(`ready(1)` + `turnCrank`), гэхдээ тэр нь зөвхөн очих төлөв (`SOLD_OUT`), буцаах утга, `gumballs`, `dispensed`-ийг шалгаад
+`hasCoin`-ийг огт assert хийдэггүй — тиймээс шилжилт "хамрагдсан" ч алдаа баригдсангүй. Checker харин тодорхой
+талбар биш, бүх төлөвийн хувьд үнэн байх ёстой ИНВАРИАНТЫГ шалгадаг тул хэн ч assert бичихээ мартсан талбарын
+алдааг ч барьж чадсан.
