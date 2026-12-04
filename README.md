@@ -188,3 +188,74 @@ mvn test -Dtest=GumballMachineTest 2>&1 | tee results/mvn-test-regression-red.tx
 ```
 
 Регресс тест УЛААН — алдаа бодитоор давтагдаж байна (бусад 16 тест ногоон хэвээр).
+
+### D2 — Засвар (`src/main` зөвхөн энэ commit-д өөрчлөгдсөн)
+
+```diff
+@@ -60,8 +60,8 @@ public class GumballMachine {
+         if (state != State.READY) return false;
+         gumballs--;
+         dispensed++;
++        hasCoin = false;          // зоос бохь гаргахад зарцуулагдана — аль ч очих төлөвт (I3)
+         if (gumballs > 0) {
+-            hasCoin = false;
+             state = State.IDLE;
+         } else {
+             state = State.SOLD_OUT;
+```
+
+`hasCoin = false`-г салааны гадна гаргаснаар бохь гарсан бүх тохиолдолд (IDLE ч, SOLD_OUT ч) зоос зарцуулагдана.
+
+```bash
+mvn test -Dtest=ExplorerTest 2>&1 | tee results/checker-clean.txt
+mvn clean test 2>&1 | tee results/mvn-test-final.txt
+```
+
+[results/checker-clean.txt](results/checker-clean.txt):
+
+```
+depth 0:    3 sequences checked,    0 violating
+depth 1:   12 sequences checked,    0 violating
+depth 2:   48 sequences checked,    0 violating
+depth 3:  192 sequences checked,    0 violating
+depth 4:  768 sequences checked,    0 violating
+depth 5: 3072 sequences checked,    0 violating
+TOTAL sequences checked: 4095 (non-empty: 4092)
+VIOLATING sequences: 0
+No invariant violation up to depth 5
+[INFO] BUILD SUCCESS
+```
+
+[results/mvn-test-final.txt](results/mvn-test-final.txt) — регресс тест орсон бүх тест ногоон:
+
+```
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, ... -- in mn.edu.must.sqat.ExplorerTest
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0, ... -- in mn.edu.must.sqat.GumballMachineTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+Регресс тест: улаан (D1, `expected: <false> but was: <true>`) → ногоон (D2). Checker: 196 зөрчил → 0, нийт 4095 бүтэн.
+
+**"Гүн 5-д зөрчилгүй" = алдаагүй гэсэн баталгаа мөн үү?** Үгүй — энэ нь зөвхөн бидний сонгосон хязгаар дотор
+(эхний бохь {0, 1, 3}, event-үүд дотор зөвхөн `refill(2)`, 5 хүртэлх урттай дараалал, I1–I3 инвариант) зөрчил байхгүйг
+баталдаг. 6 ба түүнээс урт дараалал, өөр эхний утга (жишээ нь маш том тоо — int overflow), `refill`-ийн өөр аргумент,
+эсвэл инвариантаар илэрхийлээгүй алдаа (жишээ нь `dispensed` буруу тоологдох) энэ хайлтаас гадуур үлдэнэ. Энэ машины
+төлөвийн орон зай жижиг тул практикт өндөр итгэл өгнө, гэхдээ математик баталгаа биш, "bounded" баталгаа юм.
+
+---
+
+## Дүгнэлт
+
+Загвараас (FSM) тест гаргах нь шилжилт бүрийг тусад нь, ойлгомжтой нэртэй тестээр хамруулж (15/15 шилжилт,
+16 тест), спецификацийн "энэ event энэ төлөвт юу хийх ёстой вэ" гэсэн асуултад хариулсан — гэхдээ тест бүр зөвхөн
+бидний санасан талбарыг, бидний сонгосон нэг богино замаар шалгадаг тул T8 шилжилтийг "хамарсан" ч `hasCoin` алдааг
+алдсан. Инвариант шалгалт (bounded model checker) харин assert бичих талбарыг сонгох шаардлагагүй, бүх төлөвт үнэн
+байх ёстой шинжийг 4095 дарааллын БҮГД дээр шалгаж, 2 алхамтай хамгийн богино сөрөг жишээг автоматаар олсон.
+Хоёулаа хэрэгтэй: загварын тест нь "зөв зүйлийг хийдэг үү" (функциональ зан төлөв), инвариант шалгалт нь "хэзээ ч
+муу төлөвт ордоггүй юу" (аюулгүй байдлын шинж) гэдгийг хэмжиж, checker-ийн олсон сөрөг жишээ нь регресс тест болж
+тестийн багцыг бэхжүүлсэн. TLA+ (TLC model checker) шиг багаж энэ лабын Хэсэг C-г "том" болгодог: бидний 30 мөр
+Java-гийн гараар бичсэн event жагсаалт, гүний хязгаар, дарааллын тоолуурыг тэр нь формал спецификацаас автоматаар
+үүсгэж, ижил төлөвийг дахин шалгахгүйгээр (state hashing) бүх хүрэх боломжтой төлөвийг бүрэн хайж, олон процесс,
+зэрэгцээ ажиллагаа, liveness ("эцэстээ бохь гарна") шинжүүдийг ч шалгадаг. Мөн TLA+ нь код биш загвар дээр ажилладаг
+тул дизайны алдааг код бичихээс өмнө олох боломжтой — энэ лабад бид алдааг кодонд суулгасны дараа л олсон.
