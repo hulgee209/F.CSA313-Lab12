@@ -146,3 +146,45 @@ SHORTEST counterexample: initialGumballs=1, sequence=[insertCoin, turnCrank] (le
 `hasCoin`-ийг огт assert хийдэггүй — тиймээс шилжилт "хамрагдсан" ч алдаа баригдсангүй. Checker харин тодорхой
 талбар биш, бүх төлөвийн хувьд үнэн байх ёстой ИНВАРИАНТЫГ шалгадаг тул хэн ч assert бичихээ мартсан талбарын
 алдааг ч барьж чадсан.
+
+---
+
+## Хэсэг D — Алдааг засах ба дахин баталгаажуулах
+
+### Алдааны шинжилгээ
+
+Сөрөг жишээний төгсгөлийн төлөв `SOLD_OUT, hasCoin=true` нь `turnCrank()`-ийн **сүүлийн бохь** салаанд `hasCoin`
+талбар "мартагдсаныг" харуулна: `gumballs > 0` салаа нь `hasCoin = false` хийдэг, харин `else` (SOLD_OUT руу орох)
+салаа нь зөвхөн `state`-ийг өөрчлөөд зоосыг цэвэрлэдэггүй. Үр дагавар нь зөвхөн I3 биш: дараа нь `refill(2)` хийхэд
+машин `IDLE, hasCoin=true` болж (зоосгүй төлөвт зоостой), checker-ийн гүн 3–5 дээрх олон зөрчил (196) бүгд энэ нэг
+мартагдсан мөрөөс гарсан.
+
+### D1 — Регресс тест (засварын ӨМНӨ улаан)
+
+Хамгийн богино сөрөг жишээг `GumballMachineTest`-д энгийн JUnit тест болгож нэмсэн:
+
+```java
+@Test
+void regression_lastGumball_insertCoin_turnCrank_clearsCoin() {
+    GumballMachine m = new GumballMachine(1);
+    assertTrue(m.insertCoin());
+    assertTrue(m.turnCrank());
+    assertEquals(State.SOLD_OUT, m.getState());
+    assertEquals(0, m.getGumballs());
+    assertFalse(m.hasCoin(), "I3: no coin may remain in SOLD_OUT");
+}
+```
+
+```bash
+mvn test -Dtest=GumballMachineTest 2>&1 | tee results/mvn-test-regression-red.txt
+```
+
+[results/mvn-test-regression-red.txt](results/mvn-test-regression-red.txt):
+
+```
+[ERROR]   GumballMachineTest.regression_lastGumball_insertCoin_turnCrank_clearsCoin:202 I3: no coin may remain in SOLD_OUT ==> expected: <false> but was: <true>
+[ERROR] Tests run: 17, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+```
+
+Регресс тест УЛААН — алдаа бодитоор давтагдаж байна (бусад 16 тест ногоон хэвээр).

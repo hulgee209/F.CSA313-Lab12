@@ -187,4 +187,18 @@ class GumballMachineTest {
         assertEquals(State.SOLD_OUT, s.getState());
         assertEquals(0, s.getGumballs());
     }
+
+    // ---- D1: регресс тест — Хэсэг C-ийн ХАМГИЙН БОГИНО сөрөг жишээ ----
+    // ExplorerTest: initialGumballs=1, [insertCoin, turnCrank] -> I3 зөрчигдсөн
+    // (state=SOLD_OUT, hasCoin=true, gumballs=0).
+
+    @Test
+    void regression_lastGumball_insertCoin_turnCrank_clearsCoin() {
+        GumballMachine m = new GumballMachine(1);
+        assertTrue(m.insertCoin());
+        assertTrue(m.turnCrank());
+        assertEquals(State.SOLD_OUT, m.getState());
+        assertEquals(0, m.getGumballs());
+        assertFalse(m.hasCoin(), "I3: no coin may remain in SOLD_OUT");
+    }
 }
