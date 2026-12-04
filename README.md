@@ -54,3 +54,49 @@ stateDiagram-v2
 - Mermaid нэг төлөвийн хос (эх, очих) дээр нэгээс олон ирмэгийг давхцуулж нэгийг л харуулдаг тул ижил хос
   төлөвийн шилжилтүүдийг (IDLE→IDLE: T2–T4, READY→READY: T5, T9, READY→IDLE: T6, T7, SOLD_OUT→SOLD_OUT: T10–T12)
   нэг ирмэг дээр мөр мөрөөр (`<br/>`) бичсэн — шилжилт бүр өөрийн T-дугаартай харагдана.
+
+---
+
+## Хэсэг B — Шилжилтийн 100% хамралттай тестүүд
+
+Тест файл: `src/test/java/mn/edu/must/sqat/GumballMachineTest.java`. Шилжилт бүрд тусдаа, нэрэндээ шилжилтээ
+агуулсан НЭГ тест; тест бүр богино бэлтгэл (`idle(n)`, `ready(n)`, `soldOut()`) → event → assert (очих төлөв,
+буцаах утга, үлдэгдэл / dispensed).
+
+| № | Эх төлөв | Event | Guard | Очих төлөв | Буцаах | Тестийн нэр |
+|---|---|---|---|---|---|---|
+| S1 | [*] | `new GumballMachine(n)` | n > 0 | IDLE | — | `init_positiveGumballs_startsIdle` |
+| S2 | [*] | `new GumballMachine(n)` | n == 0 | SOLD_OUT | — | `init_zeroGumballs_startsSoldOut` |
+| T1 | IDLE | `insertCoin` | — | READY | true | `t1_idle_insertCoin_goesReady` |
+| T2 | IDLE | `ejectCoin` | — | IDLE | false | `t2_idle_ejectCoin_ignored` |
+| T3 | IDLE | `turnCrank` | — | IDLE | false | `t3_idle_turnCrank_ignored` |
+| T4 | IDLE | `refill(n)` | n > 0 | IDLE | true | `t4_idle_refill_staysIdleAddsGumballs` |
+| T5 | READY | `insertCoin` | — | READY | false | `t5_ready_insertCoin_ignoredExtraCoinReturned` |
+| T6 | READY | `ejectCoin` | — | IDLE | true | `t6_ready_ejectCoin_goesIdle` |
+| T7 | READY | `turnCrank` | gumballs > 1 | IDLE | true | `t7_ready_turnCrank_moreThanOne_goesIdle` |
+| T8 | READY | `turnCrank` | gumballs == 1 | SOLD_OUT | true | `t8_ready_turnCrank_lastOne_goesSoldOut` |
+| T9 | READY | `refill(n)` | n > 0 | READY | true | `t9_ready_refill_staysReadyAddsGumballs` |
+| T10 | SOLD_OUT | `insertCoin` | — | SOLD_OUT | false | `t10_soldOut_insertCoin_ignoredCoinReturned` |
+| T11 | SOLD_OUT | `ejectCoin` | — | SOLD_OUT | false | `t11_soldOut_ejectCoin_ignored` |
+| T12 | SOLD_OUT | `turnCrank` | — | SOLD_OUT | false | `t12_soldOut_turnCrank_ignored` |
+| T13 | SOLD_OUT | `refill(n)` | n > 0 | IDLE | true | `t13_soldOut_refill_goesIdle` |
+| T0 | дурын | `refill(n)` | n <= 0 | (өөрчлөлтгүй) | false | `t0_refill_nonPositive_ignoredInEveryState` |
+
+13 шилжилт + эхлэлийн 2 бүгд тусдаа тесттэй → **шилжилтийн хамралт 100% (15/15)**, нэмээд T0.
+
+```bash
+mvn clean test 2>&1 | tee results/mvn-test-B.txt
+```
+
+[results/mvn-test-B.txt](results/mvn-test-B.txt):
+
+```
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+```
+
+**Юу батлав / юу баталж чадахгүй вэ.** 16 тест бүгд ногоон: энэ нь FSM-ийн шилжилт бүр ДОР ХАЯЖ НЭГ удаа, тухайн
+бэлтгэлийн нөхцөлд, спецификацийн дагуу зөв төлөв, буцаах утга, үлдэгдэл өгч байгааг баталж байна. Гэхдээ тест бүр
+зөвхөн өөрийн assert хийсэн талбаруудыг (state, буцаах утга, gumballs, dispensed) шалгадаг бөгөөд `hasCoin` гэх мэт
+бусад талбар болон шилжилтүүдийг ДАРААЛУУЛАН хийхэд (жишээ нь T8-ын дараа T13) инвариантууд хадгалагдах эсэхийг
+баталж чадахгүй. Шилжилтийн хамралт 100% нь "алдаагүй" гэсэн үг биш — тест зөвхөн бидний сонгосон богино замуудыг л үздэг.
